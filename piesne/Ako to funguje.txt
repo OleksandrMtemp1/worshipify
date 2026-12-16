@@ -1,0 +1,12 @@
+Každý riadok piesne je jeden krok
+Stlač šípku nadol alebo medzerník
+a text sa plynulo posunie
+Šípka nahor ťa vráti o riadok späť
+
+Prázdny riadok v texte oddelí slohy
+Na začiatku každej piesne je celý názov
+Po stlačení ďalej pomaly zhasne
+a objaví sa prvý riadok
+
+Zoznam piesní otvoríš vľavo hore
+Tlačidlo s monitorom premieta na druhú obrazovku
