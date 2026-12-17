@@ -1,0 +1,12 @@
+Each line of the song is a single step
+Press the down arrow or spacebar
+and the lyrics move smoothly
+The up arrow takes you one line back
+
+An empty line separates the verses
+Each song begins with its full title
+Press next to gently fade it out
+and reveal the first lyric line
+
+Open the song list in the top left
+Use the screen button to project to a second display

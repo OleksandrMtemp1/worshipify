@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Logs & Runtime caches
+*.log
+npm-debug.log*
+.cache/
+.vite/
+dist/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# AI Studio / Optional Node server (not needed when opening index.html locally)
+server.js
