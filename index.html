@@ -335,6 +335,10 @@ body.idle{cursor:none}
 #songs li.ins-before::before,#songs li.ins-after::after{content:"";position:absolute;left:10px;right:10px;height:3px;border-radius:2px;background:var(--ui-fg)}
 #songs li.ins-before::before{top:-2px}
 #songs li.ins-after::after{bottom:-2px}
+.pnotice{margin:8px 14px 2px;padding:10px 12px;border-radius:12px;border:1px solid rgb(255 159 10/.35);background:rgb(255 159 10/.14);color:var(--ui-fg);font-size:12px;line-height:1.45}
+.pnotice strong{display:block;font-size:12.5px;margin-bottom:2px}
+.pnotice-actions{display:flex;gap:6px;margin-top:8px}
+.pnotice-actions .btn-sm{flex:1;height:28px;font-size:11.5px;border-radius:9px}
 .pfoot{padding:12px 14px 14px;border-top:1px solid var(--ui-line);font-size:12px;color:var(--ui-sub);display:flex;align-items:center;justify-content:flex-end;gap:10px}
 .btn-trash{
   display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border:1px solid var(--ui-line);
@@ -560,15 +564,16 @@ dialog::backdrop{background:rgb(0 0 0/.45);backdrop-filter:blur(6px)}
 .edfoot .primary{background:var(--ui-fg);color:#000}
 .edfoot .danger{color:#ff453a}
 
-/* Centered 3rd-Step Delete Confirmation Modal */
-#confirmDelDlg{
+/* Centered 3rd-Step Delete Confirmation Modal & Backup Prompt Modal */
+#confirmDelDlg,#backupDlg{
   width:min(410px,90vw);height:auto;padding:24px 24px 20px;border-radius:22px;
   text-align:center;gap:12px;
 }
-#confirmDelDlg h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.015em}
-#confirmDelDlg p{margin:0;font-size:14px;line-height:1.5;color:var(--ui-sub)}
+#confirmDelDlg h3,#backupDlg h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.015em}
+#confirmDelDlg p,#backupDlg p{margin:0;font-size:14px;line-height:1.5;color:var(--ui-sub)}
 .cd-actions{display:flex;justify-content:center;gap:10px;margin-top:8px}
 .cd-actions .btn{flex:1;background:var(--ui-seg)}
+.cd-actions .btn.primary{background:var(--ui-fg);color:#000}
 .cd-actions .btn.danger{background:#ff453a;color:#fff}
 .cd-actions .btn.danger:hover{background:#ff5a52}
 
@@ -681,6 +686,7 @@ body:not(.output) .l{cursor:pointer}
     <span class="trash-title" id="trashTitle"></span>
     <button type="button" class="btn danger" id="btnEmptyTrash"></button>
   </div>
+  <div class="pnotice" id="panelNotice" hidden></div>
   <ol id="songs"></ol>
   <ol id="trashList" hidden></ol>
   <div class="pfoot">
@@ -872,6 +878,15 @@ body:not(.output) .l{cursor:pointer}
   </div>
 </dialog>
 
+<dialog id="backupDlg">
+  <h3 id="bkTitle"></h3>
+  <p id="bkMsg"></p>
+  <div class="cd-actions">
+    <button type="button" class="btn" id="bkSecondary"></button>
+    <button type="button" class="btn primary" id="bkPrimary"></button>
+  </div>
+</dialog>
+
 <div id="toast" class="glass"></div>
 <div id="hint"></div>
 
@@ -935,7 +950,14 @@ const I18N = {
     toastFolderSynced: 'Folder rescanned',
     toastFolderErr: 'Could not sync with songs folder',
     serverNeededTitle: 'Local server not running',
-    serverNeededDesc: 'Browsers cannot scan local folders from a static file. Start the app with node server.js (or npm start) and open http://localhost:3000.',
+    serverNeededDesc: 'Start node server.js for auto-save, or save a backup file before closing.',
+    backupLoadTitle: 'Load saved data?',
+    backupLoadMsg: 'Running without the local server does not save files automatically. Import your saved backup (.json) or song files (.txt) so nothing is lost.',
+    backupLoadBtn: 'Load file', backupSkip: 'Start empty',
+    backupSaveTitle: 'Save your data before closing',
+    backupSaveMsg: 'You have unsaved changes in this session. Save a backup (.json) now so you can load everything back next time.',
+    backupSaveBtn: 'Save backup (.json)', backupCloseLater: 'Continue',
+    backupPanelLoad: 'Load backup', backupPanelSave: 'Save backup',
     anims: {
       drift: 'Ambient Drift', embers: 'Sanctuary Light', aurora: 'Northern Veil',
       waves: 'Flowing Silk', rays: 'Cathedral Rays', horizon: 'Dawn Horizon',
@@ -997,7 +1019,14 @@ const I18N = {
     toastFolderSynced: 'Priečinok naskenovaný',
     toastFolderErr: 'Nepodarilo sa zosynchronizovať s priečinkom',
     serverNeededTitle: 'Lokálny server nebeží',
-    serverNeededDesc: 'Prehliadač nemôže priamo čítať priečinky zo statického súboru. Spusť aplikáciu cez node server.js (alebo npm start) a otvor http://localhost:3000.',
+    serverNeededDesc: 'Pre automatické ukladanie spusť node server.js, alebo si pred zatvorením ulož zálohu.',
+    backupLoadTitle: 'Načítať uložené údaje?',
+    backupLoadMsg: 'Bez lokálneho servera sa zmeny neukladajú do priečinka automaticky. Načítaj si uloženú zálohu (.json) alebo piesne (.txt), aby si pokračoval tam, kde si skončil.',
+    backupLoadBtn: 'Načítať / Importovať', backupSkip: 'Začať nanovo',
+    backupSaveTitle: 'Ulož si údaje pred zatvorením',
+    backupSaveMsg: 'Máš neuložené zmeny. Stiahni si zálohu (.json), aby si ju pri ďalšom otvorení mohol znova načítať a nič sa nestratilo.',
+    backupSaveBtn: 'Uložiť zálohu (.json)', backupCloseLater: 'Pokračovať',
+    backupPanelLoad: 'Načítať zálohu', backupPanelSave: 'Uložiť zálohu',
     anims: {
       drift: 'Ambient Drift', embers: 'Svetlo svätyne', aurora: 'Polárny závoj',
       waves: 'Plynúci hodváb', rays: 'Katedrálne lúče', horizon: 'Úsvit na obzore',
@@ -1059,7 +1088,14 @@ const I18N = {
     toastFolderSynced: 'Папку оновлено',
     toastFolderErr: 'Не вдалося синхронізуватися з папкою',
     serverNeededTitle: 'Локальний сервер не запущено',
-    serverNeededDesc: 'Браузер не може напряму читати папку зі статичного файлу. Запустіть програму через node server.js (або npm start) і відкрийте http://localhost:3000.',
+    serverNeededDesc: 'Для автозбереження запустіть node server.js або збережіть резервну копію перед закриттям.',
+    backupLoadTitle: 'Завантажити збережені дані?',
+    backupLoadMsg: 'Без локального сервера зміни не зберігаються в папку автоматично. Імпортуйте збережений файл (.json) або пісні (.txt), щоб нічого не втратити.',
+    backupLoadBtn: 'Завантажити файл', backupSkip: 'Почати з нуля',
+    backupSaveTitle: 'Збережіть дані перед закриттям',
+    backupSaveMsg: 'У вас є незбережені зміни. Збережіть резервну копію (.json), щоб завантажити її при наступному відкритті.',
+    backupSaveBtn: 'Зберегти копію (.json)', backupCloseLater: 'Продовжити',
+    backupPanelLoad: 'Завантажити', backupPanelSave: 'Зберегти копію',
     anims: {
       drift: 'Ambient Drift', embers: 'Світло святині', aurora: 'Північне сяйво',
       waves: 'Плавний шовк', rays: 'Соборні промені', horizon: 'Світанок на обрії',
@@ -1959,15 +1995,23 @@ const Api = {
   }
 };
 
+let hasUnsavedBackup = false;
+function markDirtyBackup() {
+  if (!Api.available) hasUnsavedBackup = true;
+}
+
 function persist(song, prevFile) {
+  markDirtyBackup();
   return Api.saveSong(song, prevFile);
 }
 
 function saveSettings() {
+  markDirtyBackup();
   return Api.saveSettings();
 }
 
 function savePresets() {
+  markDirtyBackup();
   return Api.savePresets();
 }
 
@@ -2240,6 +2284,19 @@ function renderList() {
   $('#btnTrash').setAttribute('aria-pressed', String(inTrash));
   $('#btnTrashLbl').textContent = S.trash.length ? `${t.trash} (${S.trash.length})` : t.trash;
   $('#btnEmptyTrash').hidden = !inTrash || S.trash.length === 0;
+  const pn = $('#panelNotice');
+  if (Api.loadFailed && !Api.available) {
+    pn.hidden = false;
+    pn.innerHTML = `<strong>${esc(t.serverNeededTitle)}</strong>${esc(t.serverNeededDesc)}
+      <div class="pnotice-actions">
+        <button type="button" class="btn-sm" id="pnLoad">${esc(t.backupPanelLoad)}</button>
+        <button type="button" class="btn-sm" id="pnSave">${esc(t.backupPanelSave)}</button>
+      </div>`;
+    $('#pnLoad').onclick = () => $('#impFiles').click();
+    $('#pnSave').onclick = () => exportBackup(true);
+  } else {
+    pn.hidden = true;
+  }
 
   if (inTrash) {
     const tl = $('#trashList');
@@ -2286,6 +2343,7 @@ $('#btnEmptyTrash').onclick = () => {
     onConfirm: () => {
       const items = [...S.trash];
       S.trash = [];
+      markDirtyBackup();
       Api.emptyTrash(items);
       renderList();
       toast(T().toastTrashEmptied);
@@ -2302,6 +2360,7 @@ $('#trashList').addEventListener('click', e => {
     S.trash.splice(idx, 1);
     const restored = { id: uid(), title: item.title, text: item.text, file: null, style: normStyle(item.style) };
     S.songs.push(restored);
+    markDirtyBackup();
     Api.restoreTrash(item, restored);
     renderList();
     renderUI();
@@ -2315,6 +2374,7 @@ $('#trashList').addEventListener('click', e => {
       onConfirm: () => {
         const curIdx = S.trash.indexOf(item);
         if (curIdx >= 0) S.trash.splice(curIdx, 1);
+        markDirtyBackup();
         Api.deleteTrash(item);
         renderList();
         toast(T().toastDeletedForever);
@@ -2371,6 +2431,7 @@ $('#songs').addEventListener('drop', e => {
   if (after) to++;
   S.songs.splice(to, 0, m);
   S.si = Math.max(0, S.songs.findIndex(s => s.id === curId));
+  markDirtyBackup();
   Api.saveOrder();
   renderList();
   commit();
@@ -2729,6 +2790,7 @@ $('#edDel').onclick = e => {
       if (i >= 0) S.songs.splice(i, 1);
       const trashItem = { id: uid(), title: s.title, text: s.text, file: s.file, style: normStyle(s.style) };
       S.trash.unshift(trashItem);
+      markDirtyBackup();
       trashItem._moveP = Api.removeSong(s, trashItem);
       if (i >= 0) {
         if (i < S.si) S.si--;
@@ -2742,13 +2804,74 @@ $('#edDel').onclick = e => {
   });
 };
 
-/* Export & Import (.txt / .json) */
+/* Export & Import (.txt / .json) + Backup Modal */
+const backupDlg = $('#backupDlg');
+let backupMode = 'load';
+
+function openBackupDlg(mode) {
+  const t = T();
+  backupMode = mode;
+  if (mode === 'save') {
+    $('#bkTitle').textContent = t.backupSaveTitle;
+    $('#bkMsg').textContent = t.backupSaveMsg;
+    $('#bkPrimary').textContent = t.backupSaveBtn;
+    $('#bkSecondary').textContent = t.backupCloseLater;
+  } else {
+    $('#bkTitle').textContent = t.backupLoadTitle;
+    $('#bkMsg').textContent = t.backupLoadMsg;
+    $('#bkPrimary').textContent = t.backupLoadBtn;
+    $('#bkSecondary').textContent = t.backupSkip;
+  }
+  if (!backupDlg.open) backupDlg.showModal();
+}
+$('#bkSecondary').onclick = () => backupDlg.close();
+$('#bkPrimary').onclick = () => {
+  if (backupMode === 'save') {
+    exportBackup(true);
+    backupDlg.close();
+  } else {
+    $('#impFiles').click();
+  }
+};
+
+function exportBackup(allowEmpty = false) {
+  const t = T();
+  if (!S.songs.length && !S.trash.length && !allowEmpty) { toast(t.toastNothingExport); return; }
+  const payload = {
+    app: 'TimeOutLyrics',
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    settings: S.settings,
+    presets: S.presets,
+    songs: S.songs.map(s => ({ title: s.title, text: s.text, style: normStyle(s.style) })),
+    trash: S.trash.map(x => ({ title: x.title, text: x.text, style: normStyle(x.style) }))
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'TimeOutLyrics-backup.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  hasUnsavedBackup = false;
+  toast(t.toastExported(S.songs.length));
+}
+
 async function importFiles(fileList) {
+  const hadExistingSongs = S.songs.length > 0 || S.trash.length > 0 || hasUnsavedBackup;
+  let loadedFullBackup = false;
   let n = 0;
   for (const f of fileList) {
     if (/\.json$/i.test(f.name)) {
       try {
         const raw = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
+        if (raw && !Array.isArray(raw) && raw.app === 'TimeOutLyrics') {
+          if (raw.settings) { S.settings = normSettings(raw.settings); saveSettings(); }
+          if (raw.presets) { S.presets = normPresets(raw.presets); savePresets(); }
+          if (Array.isArray(raw.trash) && !Api.available && !S.trash.length) {
+            S.trash = raw.trash.map(x => ({ id: uid(), title: x.title || T().untitled, text: x.text || '', file: null, style: normStyle(x.style) }));
+          }
+          loadedFullBackup = true;
+        }
         const list = Array.isArray(raw) ? raw : (Array.isArray(raw && raw.songs) ? raw.songs : []);
         for (const item of list) {
           if (!item || (typeof item.text !== 'string' && typeof item.title !== 'string')) continue;
@@ -2761,11 +2884,17 @@ async function importFiles(fileList) {
       n++;
     }
   }
-  if (n) {
+  if (loadedFullBackup && !hadExistingSongs && !Api.available) {
+    hasUnsavedBackup = false;
+  }
+  if (n || loadedFullBackup) {
     const t = T();
+    if (backupDlg.open && backupMode === 'load') backupDlg.close();
+    applyLanguage();
+    syncSettings();
     renderList();
-    renderUI();
-    toast(n === 1 ? t.toastAddedOne : t.toastAddedMany(n));
+    commit();
+    if (n) toast(n === 1 ? t.toastAddedOne : t.toastAddedMany(n));
   }
 }
 
@@ -2774,23 +2903,7 @@ $('#impFiles').onchange = async e => {
   if (e.target.files && e.target.files.length) await importFiles(e.target.files);
   e.target.value = '';
 };
-$('#btnExportSongs').onclick = () => {
-  const t = T();
-  if (!S.songs.length) { toast(t.toastNothingExport); return; }
-  const payload = {
-    app: 'TimeOutLyrics',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    songs: S.songs.map(s => ({ title: s.title, text: s.text, style: normStyle(s.style) }))
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'TimeOutLyrics-songs.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-  toast(t.toastExported(S.songs.length));
-};
+$('#btnExportSongs').onclick = () => exportBackup(false);
 
 addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 addEventListener('drop', async e => {
@@ -3060,13 +3173,22 @@ function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idleT);
   idleT = setTimeout(() => {
-    if (!panel.classList.contains('open') && $('#popPresets').hidden && $('#popSettings').hidden && $('#popPresent').hidden && !dlg.open && !confirmDelDlg.open) {
+    if (!panel.classList.contains('open') && $('#popPresets').hidden && $('#popSettings').hidden && $('#popPresent').hidden && !dlg.open && !confirmDelDlg.open && !backupDlg.open) {
       document.body.classList.add('idle');
     }
   }, 2800);
 }
 ['mousemove', 'mousedown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, wake, { passive: true }));
 wake();
+
+addEventListener('beforeunload', e => {
+  if (Api.available || !hasUnsavedBackup) return;
+  e.preventDefault();
+  e.returnValue = '';
+  setTimeout(() => {
+    if (!Api.available && hasUnsavedBackup && !backupDlg.open) openBackupDlg('save');
+  }, 150);
+});
 
 function workspaceSig(ws) {
   return JSON.stringify({
@@ -3116,15 +3238,15 @@ function applyWorkspace(ws) {
 
 let syncInFlight = null;
 async function syncWorkspace(manual = false) {
-  if (dlg.open || confirmDelDlg.open || Api.pendingOps > 0 || dragId) return;
+  if (dlg.open || confirmDelDlg.open || backupDlg.open || Api.pendingOps > 0 || dragId) return;
   if (syncInFlight) return syncInFlight;
   syncInFlight = (async () => {
     const ws = await Api.load();
     if (!ws) {
-      if (manual) { toast(T().toastFolderErr); renderUI(); }
+      if (manual) { toast(T().toastFolderErr); renderList(); renderUI(); }
       return;
     }
-    if (dlg.open || confirmDelDlg.open || Api.pendingOps > 0 || dragId) return;
+    if (dlg.open || confirmDelDlg.open || backupDlg.open || Api.pendingOps > 0 || dragId) return;
     if (workspaceSig(ws) !== currentLocalSig()) {
       applyWorkspace(ws);
       applyLanguage();
@@ -3146,13 +3268,14 @@ setInterval(() => { if (!document.hidden) syncWorkspace(false); }, 2000);
   const ws = await Api.load();
   if (ws) {
     applyWorkspace(ws);
-  } else {
-    toast(T().toastFolderErr);
   }
   applyLanguage();
   syncSettings();
   renderList();
   commit();
+  if (!ws && !S.songs.length) {
+    openBackupDlg('load');
+  }
 })();
 }
 </script>

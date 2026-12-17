@@ -128,7 +128,7 @@ async function readSettings() {
     const raw = await fs.readFile(SETTINGS_FILE, 'utf8');
     return normalizeSettings(JSON.parse(raw));
   } catch {
-    await fs.writeFile(SETTINGS_FILE, JSON.stringify(DEFAULT_SETTINGS, null, 2) + '\n', 'utf8');
+    await fs.writeFile(SETTINGS_FILE, JSON.stringify(DEFAULT_SETTINGS, null, 2) + '\n', 'utf8').catch(() => {});
     return { ...DEFAULT_SETTINGS };
   }
 }
@@ -139,7 +139,7 @@ async function readPresets() {
     return normalizePresets(JSON.parse(raw));
   } catch {
     const def = normalizePresets(DEFAULT_PRESETS);
-    await fs.writeFile(PRESETS_FILE, JSON.stringify(def, null, 2) + '\n', 'utf8');
+    await fs.writeFile(PRESETS_FILE, JSON.stringify(def, null, 2) + '\n', 'utf8').catch(() => {});
     return def;
   }
 }
@@ -197,19 +197,21 @@ async function readSongList(dir, stylesDir) {
   const files = await listTxtFiles(dir);
   const list = [];
   for (const rel of files) {
-    const full = path.join(dir, ...rel.split('/'));
-    const text = (await fs.readFile(full, 'utf8')).replace(/^\uFEFF/, '');
-    let style = normalizeStyle({});
     try {
-      const styleRaw = await fs.readFile(stylePathFor(stylesDir, rel), 'utf8');
-      style = normalizeStyle(JSON.parse(styleRaw));
+      const full = path.join(dir, ...rel.split('/'));
+      const text = (await fs.readFile(full, 'utf8')).replace(/^\uFEFF/, '');
+      let style = normalizeStyle({});
+      try {
+        const styleRaw = await fs.readFile(stylePathFor(stylesDir, rel), 'utf8');
+        style = normalizeStyle(JSON.parse(styleRaw));
+      } catch {}
+      list.push({
+        file: rel,
+        title: path.posix.basename(rel).replace(/\.txt$/i, ''),
+        text,
+        style
+      });
     } catch {}
-    list.push({
-      file: rel,
-      title: path.posix.basename(rel).replace(/\.txt$/i, ''),
-      text,
-      style
-    });
   }
   return list;
 }
