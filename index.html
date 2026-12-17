@@ -894,7 +894,21 @@ body:not(.output) .l{cursor:pointer}
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const OUT = location.hash === '#output';
+const TAURI = typeof window !== 'undefined' && window.__TAURI__ ? window.__TAURI__ : null;
 document.body.classList.toggle('output', OUT);
+
+async function toggleWindowFullscreen() {
+  if (TAURI && TAURI.window && TAURI.window.getCurrentWindow) {
+    try {
+      const w = TAURI.window.getCurrentWindow();
+      const fs = await w.isFullscreen();
+      await w.setFullscreen(!fs);
+      return;
+    } catch (_) {}
+  }
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
 
 /* ═════════ Translations (EN default, SK, UK) ═════════ */
 const I18N = {
@@ -1703,24 +1717,46 @@ if (OUT) {
   const hint = $('#hint');
   hint.textContent = I18N.en.hintOut;
 
-  addEventListener('message', e => {
-    if (e.source !== window.opener || !e.data || e.data.wp !== 'state') return;
-    const st = e.data.st;
+  const applyOutState = st => {
+    if (!st) return;
     const lang = I18N[st.lang] ? st.lang : 'en';
     document.documentElement.lang = lang;
     hint.textContent = I18N[lang].hintOut;
     stage.show(st);
-  });
+  };
 
-  const toOpener = m => { try { window.opener && window.opener.postMessage(m, '*'); } catch (_) {} };
+  addEventListener('message', e => {
+    if (e.source !== window.opener || !e.data || e.data.wp !== 'state') return;
+    applyOutState(e.data.st);
+  });
+  if (TAURI && TAURI.event) {
+    TAURI.event.listen('wp-state', e => applyOutState(e && e.payload));
+  }
+
+  const toOpener = m => {
+    if (TAURI && TAURI.event) {
+      try { TAURI.event.emit(m.wp === 'hello' ? 'wp-hello' : 'wp-cmd', m); } catch (_) {}
+      return;
+    }
+    try { window.opener && window.opener.postMessage(m, '*'); } catch (_) {}
+  };
   toOpener({ wp: 'hello' });
   setInterval(() => toOpener({ wp: 'hello' }), 2000);
 
   const full = () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen().catch(() => {});
+    hint.classList.add('off');
+    return toggleWindowFullscreen();
   };
-  addEventListener('click', () => { if (!document.fullscreenElement) full(); });
+  addEventListener('click', async () => {
+    if (TAURI && TAURI.window && TAURI.window.getCurrentWindow) {
+      try {
+        const w = TAURI.window.getCurrentWindow();
+        if (!(await w.isFullscreen())) full();
+        return;
+      } catch (_) {}
+    }
+    if (!document.fullscreenElement) full();
+  });
   document.addEventListener('fullscreenchange', () => hint.classList.add('off'));
   setTimeout(() => hint.classList.add('off'), 9000);
 
@@ -1834,6 +1870,17 @@ const Api = {
   loadFailed: false,
   pendingOps: 0,
   async load() {
+    if (TAURI && TAURI.core) {
+      try {
+        const ws = await TAURI.core.invoke('load_workspace');
+        this.available = true;
+        this.loadFailed = false;
+        return ws;
+      } catch (_) {
+        this.loadFailed = true;
+        return null;
+      }
+    }
     try {
       const r = await fetch('/api/workspace', { cache: 'no-store' });
       if (!r.ok) { this.loadFailed = true; return null; }
@@ -1849,6 +1896,10 @@ const Api = {
     if (!this.available) return;
     this.pendingOps++;
     try {
+      if (TAURI && TAURI.core) {
+        await TAURI.core.invoke('save_settings', { settings: S.settings });
+        return;
+      }
       const r = await fetch('/api/workspace/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -1865,6 +1916,10 @@ const Api = {
     if (!this.available) return;
     this.pendingOps++;
     try {
+      if (TAURI && TAURI.core) {
+        await TAURI.core.invoke('save_presets', { presets: S.presets });
+        return;
+      }
       const r = await fetch('/api/workspace/presets', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -1884,15 +1939,20 @@ const Api = {
       if (song._deleted) return;
       this.pendingOps++;
       try {
-        const beforeFile = prevFile || song.file;
-        const r = await fetch('/api/workspace/song', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: song.title, text: song.text, prevFile: beforeFile, style: song.style })
-        });
-        if (!r.ok) { toast(T().toastFolderErr); return; }
-        const d = await r.json();
-        if (d.file && song.file !== d.file) {
+        const beforeFile = prevFile || song.file || null;
+        let d = null;
+        if (TAURI && TAURI.core) {
+          d = await TAURI.core.invoke('save_song', { title: song.title, text: song.text, prevFile: beforeFile, style: song.style });
+        } else {
+          const r = await fetch('/api/workspace/song', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: song.title, text: song.text, prevFile: beforeFile, style: song.style })
+          });
+          if (!r.ok) { toast(T().toastFolderErr); return; }
+          d = await r.json();
+        }
+        if (d && d.file && song.file !== d.file) {
           song.file = d.file;
           await this.saveOrder();
         }
@@ -1911,10 +1971,15 @@ const Api = {
     try {
       if (song._saveP) await song._saveP;
       if (song.file) {
-        const r = await fetch('/api/workspace/song?file=' + encodeURIComponent(song.file), { method: 'DELETE' });
-        if (!r.ok) { toast(T().toastFolderErr); return; }
-        const d = await r.json();
-        if (trashItem && d.trashFile) trashItem.file = d.trashFile;
+        let d = null;
+        if (TAURI && TAURI.core) {
+          d = await TAURI.core.invoke('delete_song', { file: song.file });
+        } else {
+          const r = await fetch('/api/workspace/song?file=' + encodeURIComponent(song.file), { method: 'DELETE' });
+          if (!r.ok) { toast(T().toastFolderErr); return; }
+          d = await r.json();
+        }
+        if (trashItem && d && d.trashFile) trashItem.file = d.trashFile;
       }
       await this.saveOrder();
     } catch (_) {
@@ -1929,16 +1994,25 @@ const Api = {
     try {
       if (item._moveP) await item._moveP;
       if (item.file) {
-        const r = await fetch('/api/workspace/trash/restore', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ file: item.file })
-        });
-        if (r.ok) {
-          const d = await r.json();
-          if (d.file && restoredSong) restoredSong.file = d.file;
-          await this.saveOrder();
-          return;
+        if (TAURI && TAURI.core) {
+          try {
+            const d = await TAURI.core.invoke('restore_trash', { file: item.file });
+            if (d && d.file && restoredSong) restoredSong.file = d.file;
+            await this.saveOrder();
+            return;
+          } catch (_) {}
+        } else {
+          const r = await fetch('/api/workspace/trash/restore', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ file: item.file })
+          });
+          if (r.ok) {
+            const d = await r.json();
+            if (d.file && restoredSong) restoredSong.file = d.file;
+            await this.saveOrder();
+            return;
+          }
         }
       }
       if (restoredSong) {
@@ -1956,6 +2030,10 @@ const Api = {
     try {
       if (item._moveP) await item._moveP;
       if (!item.file) return;
+      if (TAURI && TAURI.core) {
+        await TAURI.core.invoke('delete_trash_item', { file: item.file });
+        return;
+      }
       const r = await fetch('/api/workspace/trash?file=' + encodeURIComponent(item.file), { method: 'DELETE' });
       if (!r.ok) toast(T().toastFolderErr);
     } catch (_) {
@@ -1969,6 +2047,10 @@ const Api = {
     this.pendingOps++;
     try {
       await Promise.all(items.map(it => it && it._moveP).filter(Boolean));
+      if (TAURI && TAURI.core) {
+        await TAURI.core.invoke('empty_trash');
+        return;
+      }
       const r = await fetch('/api/workspace/trash', { method: 'DELETE' });
       if (!r.ok) toast(T().toastFolderErr);
     } catch (_) {
@@ -1981,10 +2063,15 @@ const Api = {
     if (!this.available) return;
     this.pendingOps++;
     try {
+      const order = S.songs.map(s => s.file).filter(Boolean);
+      if (TAURI && TAURI.core) {
+        await TAURI.core.invoke('save_order', { order });
+        return;
+      }
       const r = await fetch('/api/workspace/order', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order: S.songs.map(s => s.file).filter(Boolean) })
+        body: JSON.stringify({ order })
       });
       if (!r.ok) toast(T().toastFolderErr);
     } catch (_) {
@@ -2018,6 +2105,8 @@ function savePresets() {
 /* ═════════ Stage Synchronization ═════════ */
 const stage = new Stage($('#stage'));
 let outWin = null;
+let tauriOutOpen = false;
+const isOutputActive = () => TAURI ? tauriOutOpen : Boolean(outWin && !outWin.closed);
 
 function lineCount(s) { return s ? linesOf(s).lines.length : 0; }
 function buildState(forProjector = false) {
@@ -2053,7 +2142,12 @@ function buildState(forProjector = false) {
 }
 function renderStage(operatorOnly = false) {
   stage.show(buildState(false));
-  if (!operatorOnly && outWin && !outWin.closed) {
+  if (operatorOnly) return;
+  if (TAURI && TAURI.event) {
+    if (tauriOutOpen) TAURI.event.emit('wp-state', buildState(true)).catch(() => {});
+    return;
+  }
+  if (outWin && !outWin.closed) {
     outWin.postMessage({ wp: 'state', st: buildState(true) }, '*');
   }
 }
@@ -2066,7 +2160,7 @@ function renderUI() {
   $('#emptyTitle').textContent = noServer ? t.serverNeededTitle : t.emptyTitle;
   $('#emptyDesc').textContent = noServer ? t.serverNeededDesc : t.emptyDesc;
   $('#empty').hidden = S.songs.length > 0;
-  $('#btnPresent .dot').hidden = !(outWin && !outWin.closed);
+  $('#btnPresent .dot').hidden = !isOutputActive();
   document.querySelectorAll('#songs li').forEach(li => li.classList.toggle('active', li.dataset.id === (s && s.id)));
 }
 function commit() {
@@ -2225,8 +2319,7 @@ function jump(d) {
 }
 function toggleBlank() { S.blank = !S.blank; renderStage(); }
 function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(() => {});
+  return toggleWindowFullscreen();
 }
 $('#btnNext').onclick = next;
 $('#btnPrev').onclick = prev;
@@ -3122,6 +3215,27 @@ async function showPresent() {
     b.onclick = () => { closePops(); fn(); };
     box.appendChild(b);
   };
+  if (TAURI && TAURI.core) {
+    try {
+      const monitors = await TAURI.core.invoke('get_monitors');
+      if (Array.isArray(monitors) && monitors.length > 1) {
+        monitors.forEach((m, i) => {
+          const label = m.isCurrent ? t.thisScreen : (m.name || t.screenN(i + 1));
+          const sub = `${Math.round(m.width)}×${Math.round(m.height)} · ${m.isCurrent ? t.fsInWindow : t.separateWindow}`;
+          add(label, sub, () => m.isCurrent ? toggleFullscreen() : openOutput({ left: m.x, top: m.y, width: m.width, height: m.height }));
+        });
+      } else {
+        add(t.fullScreenHere, t.keyF, toggleFullscreen);
+        add(t.newProjWin, t.moveSecondScreen, () => openOutput(null));
+      }
+    } catch (_) {
+      add(t.fullScreenHere, t.keyF, toggleFullscreen);
+      add(t.newProjWin, t.moveSecondScreen, () => openOutput(null));
+    }
+    if (isOutputActive()) add(t.closeProjection, '', closeOut);
+    $('#popPresent').hidden = false;
+    return;
+  }
   const scr = await screensIfAllowed();
   if (scr && scr.list.length > 1) {
     scr.list.forEach((s, i) => {
@@ -3136,28 +3250,76 @@ async function showPresent() {
       showPresent();
     });
   }
-  if (outWin && !outWin.closed) add(t.closeProjection, '', closeOut);
+  if (isOutputActive()) add(t.closeProjection, '', closeOut);
   $('#popPresent').hidden = false;
 }
-function openOutput(s) {
+async function openOutput(s) {
+  if (TAURI && TAURI.core) {
+    try {
+      const args = s
+        ? {
+            x: Number(s.availLeft ?? s.left ?? 0),
+            y: Number(s.availTop ?? s.top ?? 0),
+            width: Number(s.availWidth ?? s.width ?? 1280),
+            height: Number(s.availHeight ?? s.height ?? 720)
+          }
+        : { x: null, y: null, width: 1280, height: 720 };
+      await TAURI.core.invoke('open_output_window', args);
+      tauriOutOpen = true;
+      renderUI();
+      renderStage();
+    } catch (_) {
+      toast(T().popupBlocked);
+    }
+    return;
+  }
   const f = s ? `left=${s.availLeft ?? s.left},top=${s.availTop ?? s.top},width=${s.availWidth ?? s.width},height=${s.availHeight ?? s.height}` : 'width=1280,height=720';
   outWin = window.open(location.href.split('#')[0] + '#output', 'wp-output', 'popup=yes,' + f);
   if (!outWin) { toast(T().popupBlocked); return; }
   if (s) try { outWin.moveTo(s.availLeft ?? s.left, s.availTop ?? s.top); outWin.resizeTo(s.availWidth ?? s.width, s.availHeight ?? s.height); } catch (_) {}
   renderUI();
 }
-function closeOut() { try { outWin.close(); } catch (_) {} outWin = null; renderUI(); }
+async function closeOut() {
+  if (TAURI && TAURI.core) {
+    try { await TAURI.core.invoke('close_output_window'); } catch (_) {}
+    tauriOutOpen = false;
+    renderUI();
+    return;
+  }
+  try { outWin.close(); } catch (_) {}
+  outWin = null;
+  renderUI();
+}
+function handleProjectorCmd(d) {
+  if (!d || !d.k) return;
+  if (d.k.startsWith('preset:')) triggerPreset(d.k.slice(7));
+  else if (d.k === 'presetReset') resetPresetTheme();
+  else ({ next, prev, blank: toggleBlank, nextSong: () => jump(1), prevSong: () => jump(-1) })[d.k]?.();
+}
 addEventListener('message', e => {
   const d = e.data;
   if (!d || !d.wp) return;
   if (d.wp === 'hello') { if (e.source !== outWin) { outWin = e.source; renderUI(); } renderStage(); }
-  if (d.wp === 'cmd') {
-    if (d.k && d.k.startsWith('preset:')) triggerPreset(d.k.slice(7));
-    else if (d.k === 'presetReset') resetPresetTheme();
-    else ({ next, prev, blank: toggleBlank, nextSong: () => jump(1), prevSong: () => jump(-1) })[d.k]?.();
-  }
+  if (d.wp === 'cmd') handleProjectorCmd(d);
 });
-setInterval(() => { if (outWin && outWin.closed) { outWin = null; renderUI(); } }, 1000);
+if (TAURI && TAURI.event) {
+  TAURI.event.listen('wp-hello', () => {
+    if (!tauriOutOpen) { tauriOutOpen = true; renderUI(); }
+    renderStage();
+  });
+  TAURI.event.listen('wp-cmd', e => handleProjectorCmd(e && e.payload));
+}
+setInterval(async () => {
+  if (TAURI && TAURI.core) {
+    if (!tauriOutOpen) return;
+    try {
+      const alive = await TAURI.core.invoke('is_output_open');
+      if (!alive && tauriOutOpen) { tauriOutOpen = false; renderUI(); }
+    } catch (_) {}
+    return;
+  }
+  if (outWin && outWin.closed) { outWin = null; renderUI(); }
+}, 1000);
 
 /* ═════════ Helpers & Init ═════════ */
 let toastT;

@@ -13,6 +13,8 @@ npm-debug.log*
 .cache/
 .vite/
 dist/
+src-tauri/target/
+src-tauri/gen/
 
 # Environment
 .env

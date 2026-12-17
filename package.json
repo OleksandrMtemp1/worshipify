@@ -7,9 +7,16 @@
     "dev": "node server.js",
     "build": "node --check server.js",
     "start": "node server.js",
-    "lint": "node --check server.js"
+    "lint": "node --check server.js",
+    "tauri": "tauri",
+    "tauri:prep": "node scripts/prepare-tauri-dist.mjs",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
   }
 }
