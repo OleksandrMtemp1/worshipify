@@ -18,6 +18,3 @@ dist/
 .env
 .env.local
 .env.*.local
-
-# AI Studio / Optional Node server (not needed when opening index.html locally)
-server.js

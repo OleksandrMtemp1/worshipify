@@ -662,6 +662,7 @@ body:not(.output) .l{cursor:pointer}
   </div>
   <div class="phead" id="songsHead">
     <input id="q" type="search" autocomplete="off">
+    <button class="btn icon" id="btnRescan" type="button"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
     <button class="btn icon" id="btnAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
   <div class="pio" id="songsIO">
@@ -930,7 +931,11 @@ const I18N = {
     permDenied: 'Permission denied', popupBlocked: 'Browser blocked the new window – allow pop-ups',
     hintOut: 'Click or press F for fullscreen',
     toastAddedOne: 'Song added', toastAddedMany: n => `Songs added: ${n}`,
+    rescanFolder: 'Rescan songs folder',
+    toastFolderSynced: 'Folder rescanned',
     toastFolderErr: 'Could not sync with songs folder',
+    serverNeededTitle: 'Local server not running',
+    serverNeededDesc: 'Browsers cannot scan local folders from a static file. Start the app with node server.js (or npm start) and open http://localhost:3000.',
     anims: {
       drift: 'Ambient Drift', embers: 'Sanctuary Light', aurora: 'Northern Veil',
       waves: 'Flowing Silk', rays: 'Cathedral Rays', horizon: 'Dawn Horizon',
@@ -988,7 +993,11 @@ const I18N = {
     permDenied: 'Povolenie bolo zamietnuté', popupBlocked: 'Prehliadač zablokoval nové okno – povoľ vyskakovacie okná',
     hintOut: 'Klikni alebo stlač F pre celú obrazovku',
     toastAddedOne: 'Pieseň pridaná', toastAddedMany: n => `Pridané piesne: ${n}`,
+    rescanFolder: 'Znova naskenovať priečinok',
+    toastFolderSynced: 'Priečinok naskenovaný',
     toastFolderErr: 'Nepodarilo sa zosynchronizovať s priečinkom',
+    serverNeededTitle: 'Lokálny server nebeží',
+    serverNeededDesc: 'Prehliadač nemôže priamo čítať priečinky zo statického súboru. Spusť aplikáciu cez node server.js (alebo npm start) a otvor http://localhost:3000.',
     anims: {
       drift: 'Ambient Drift', embers: 'Svetlo svätyne', aurora: 'Polárny závoj',
       waves: 'Plynúci hodváb', rays: 'Katedrálne lúče', horizon: 'Úsvit na obzore',
@@ -1046,7 +1055,11 @@ const I18N = {
     permDenied: 'Доступ заборонено', popupBlocked: 'Браузер заблокував нове вікно – дозвольте спливні вікна',
     hintOut: 'Натисніть або клавішу F для повного екрана',
     toastAddedOne: 'Пісню додано', toastAddedMany: n => `Додано пісень: ${n}`,
+    rescanFolder: 'Пересканувати папку',
+    toastFolderSynced: 'Папку оновлено',
     toastFolderErr: 'Не вдалося синхронізуватися з папкою',
+    serverNeededTitle: 'Локальний сервер не запущено',
+    serverNeededDesc: 'Браузер не може напряму читати папку зі статичного файлу. Запустіть програму через node server.js (або npm start) і відкрийте http://localhost:3000.',
     anims: {
       drift: 'Ambient Drift', embers: 'Світло святині', aurora: 'Північне сяйво',
       waves: 'Плавний шовк', rays: 'Соборні промені', horizon: 'Світанок на обрії',
@@ -1782,14 +1795,17 @@ const T = () => I18N[S.settings.lang] || I18N.en;
 /* ═════════ Workspace API Sync (songs/, songs/styles/, songs/trash/, settings/) ═════════ */
 const Api = {
   available: false,
+  loadFailed: false,
   pendingOps: 0,
   async load() {
     try {
       const r = await fetch('/api/workspace', { cache: 'no-store' });
-      if (!r.ok) return null;
+      if (!r.ok) { this.loadFailed = true; return null; }
       this.available = true;
+      this.loadFailed = false;
       return await r.json();
     } catch (_) {
+      this.loadFailed = true;
       return null;
     }
   },
@@ -1859,7 +1875,7 @@ const Api = {
     try {
       if (song._saveP) await song._saveP;
       if (song.file) {
-        const r = await fetch('/api/workspace/song/' + encodeURIComponent(song.file), { method: 'DELETE' });
+        const r = await fetch('/api/workspace/song?file=' + encodeURIComponent(song.file), { method: 'DELETE' });
         if (!r.ok) { toast(T().toastFolderErr); return; }
         const d = await r.json();
         if (trashItem && d.trashFile) trashItem.file = d.trashFile;
@@ -1904,7 +1920,7 @@ const Api = {
     try {
       if (item._moveP) await item._moveP;
       if (!item.file) return;
-      const r = await fetch('/api/workspace/trash/' + encodeURIComponent(item.file), { method: 'DELETE' });
+      const r = await fetch('/api/workspace/trash?file=' + encodeURIComponent(item.file), { method: 'DELETE' });
       if (!r.ok) toast(T().toastFolderErr);
     } catch (_) {
       toast(T().toastFolderErr);
@@ -2002,6 +2018,9 @@ function renderUI() {
   const s = S.songs[S.si], n = lineCount(s);
   $('#curTitle').textContent = s ? (s.title || t.untitled) : t.songs;
   $('#pos').textContent = !s ? '' : S.p < 0 ? t.titlePos : `${S.p + 1} / ${n}`;
+  const noServer = Api.loadFailed && !Api.available && !S.songs.length;
+  $('#emptyTitle').textContent = noServer ? t.serverNeededTitle : t.emptyTitle;
+  $('#emptyDesc').textContent = noServer ? t.serverNeededDesc : t.emptyDesc;
   $('#empty').hidden = S.songs.length > 0;
   $('#btnPresent .dot').hidden = !(outWin && !outWin.closed);
   document.querySelectorAll('#songs li').forEach(li => li.classList.toggle('active', li.dataset.id === (s && s.id)));
@@ -2052,9 +2071,11 @@ function applyLanguage() {
   $('#btnPrev').title = t.prevTitle;
   $('#btnNext').setAttribute('aria-label', t.next);
   $('#btnNext').title = t.nextTitle;
-  $('#emptyTitle').textContent = t.emptyTitle;
-  $('#emptyDesc').textContent = t.emptyDesc;
+  $('#emptyTitle').textContent = (Api.loadFailed && !Api.available && !S.songs.length) ? t.serverNeededTitle : t.emptyTitle;
+  $('#emptyDesc').textContent = (Api.loadFailed && !Api.available && !S.songs.length) ? t.serverNeededDesc : t.emptyDesc;
   $('#q').placeholder = t.searchSong;
+  $('#btnRescan').setAttribute('aria-label', t.rescanFolder);
+  $('#btnRescan').title = t.rescanFolder;
   $('#btnAdd').setAttribute('aria-label', t.newSong);
   $('#btnAdd').title = t.newSong;
   $('#lblImportSongs').textContent = t.importSongs;
@@ -3047,6 +3068,24 @@ function wake() {
 ['mousemove', 'mousedown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, wake, { passive: true }));
 wake();
 
+function workspaceSig(ws) {
+  return JSON.stringify({
+    settings: normSettings(ws.settings || {}),
+    presets: normPresets(ws.presets || {}),
+    songs: Array.isArray(ws.songs) ? ws.songs.map(x => ({ file: x.file, title: x.title, text: x.text, style: normStyle(x.style) })) : [],
+    trash: Array.isArray(ws.trash) ? ws.trash.map(x => ({ file: x.file, title: x.title, text: x.text, style: normStyle(x.style) })) : []
+  });
+}
+
+function currentLocalSig() {
+  return workspaceSig({
+    settings: S.settings,
+    presets: S.presets,
+    songs: S.songs,
+    trash: S.trash
+  });
+}
+
 function applyWorkspace(ws) {
   if (!ws) return;
   const curFile = S.songs[S.si] ? S.songs[S.si].file : null;
@@ -3076,24 +3115,32 @@ function applyWorkspace(ws) {
 }
 
 let syncInFlight = null;
-async function syncWorkspace() {
-  if (dlg.open || confirmDelDlg.open || Api.pendingOps > 0) return;
+async function syncWorkspace(manual = false) {
+  if (dlg.open || confirmDelDlg.open || Api.pendingOps > 0 || dragId) return;
   if (syncInFlight) return syncInFlight;
   syncInFlight = (async () => {
     const ws = await Api.load();
-    if (!ws) return;
-    if (dlg.open || confirmDelDlg.open || Api.pendingOps > 0) return;
-    applyWorkspace(ws);
-    applyLanguage();
-    syncSettings();
-    renderList();
-    commit();
+    if (!ws) {
+      if (manual) { toast(T().toastFolderErr); renderUI(); }
+      return;
+    }
+    if (dlg.open || confirmDelDlg.open || Api.pendingOps > 0 || dragId) return;
+    if (workspaceSig(ws) !== currentLocalSig()) {
+      applyWorkspace(ws);
+      applyLanguage();
+      syncSettings();
+      renderList();
+      commit();
+    }
+    if (manual) toast(T().toastFolderSynced);
   })().finally(() => { syncInFlight = null; });
   return syncInFlight;
 }
 
-addEventListener('focus', () => syncWorkspace());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) syncWorkspace(); });
+$('#btnRescan').onclick = () => syncWorkspace(true);
+addEventListener('focus', () => syncWorkspace(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncWorkspace(false); });
+setInterval(() => { if (!document.hidden) syncWorkspace(false); }, 2000);
 
 (async function boot() {
   const ws = await Api.load();
