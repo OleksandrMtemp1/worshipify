@@ -1,0 +1,56 @@
+{
+  "1": {
+    "anim": "drift",
+    "color": "#3f5578",
+    "color2": "#25395b",
+    "bgSpeed": "medium"
+  },
+  "2": {
+    "anim": "embers",
+    "color": "#c46a34",
+    "color2": "#5f2516",
+    "bgSpeed": "medium"
+  },
+  "3": {
+    "anim": "aurora",
+    "color": "#2b8a78",
+    "color2": "#284a7e",
+    "bgSpeed": "medium"
+  },
+  "4": {
+    "anim": "waves",
+    "color": "#3b6ea5",
+    "color2": "#1f365c",
+    "bgSpeed": "medium"
+  },
+  "5": {
+    "anim": "rays",
+    "color": "#9c7840",
+    "color2": "#332920",
+    "bgSpeed": "slow"
+  },
+  "6": {
+    "anim": "horizon",
+    "color": "#b45a3e",
+    "color2": "#2c3556",
+    "bgSpeed": "slow"
+  },
+  "7": {
+    "anim": "starfield",
+    "color": "#2a3d66",
+    "color2": "#12182b",
+    "bgSpeed": "slow"
+  },
+  "8": {
+    "anim": "xmas-candle",
+    "color": "#c97a32",
+    "color2": "#5a2818",
+    "bgSpeed": "medium"
+  },
+  "9": {
+    "anim": "xmas-snow",
+    "color": "#4d7399",
+    "color2": "#1d2f4a",
+    "bgSpeed": "medium"
+  }
+}
