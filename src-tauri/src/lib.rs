@@ -880,10 +880,10 @@ fn save_order(app: AppHandle, order: Vec<String>) -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn get_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
-    let current = app.current_monitor().ok().flatten();
+fn get_monitors(window: tauri::WebviewWindow) -> Result<Vec<MonitorInfo>, String> {
+    let current = window.current_monitor().ok().flatten();
     let cur_pos = current.as_ref().map(|m| (m.position().x, m.position().y));
-    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    let monitors = window.available_monitors().map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     for (idx, m) in monitors.into_iter().enumerate() {
         let scale = m.scale_factor().max(1.0);
