@@ -335,8 +335,7 @@ body.idle{cursor:none}
 #songs li.ins-before::before,#songs li.ins-after::after{content:"";position:absolute;left:10px;right:10px;height:3px;border-radius:2px;background:var(--ui-fg)}
 #songs li.ins-before::before{top:-2px}
 #songs li.ins-after::after{bottom:-2px}
-.pfoot{padding:12px 14px 14px;border-top:1px solid var(--ui-line);font-size:12px;color:var(--ui-sub);display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-.folder-info{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.pfoot{padding:12px 14px 14px;border-top:1px solid var(--ui-line);font-size:12px;color:var(--ui-sub);display:flex;align-items:center;justify-content:flex-end;gap:10px}
 .btn-trash{
   display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border:1px solid var(--ui-line);
   border-radius:17px;background:rgb(255 255 255/.08);color:var(--ui-fg);font-size:13px;font-weight:600;
@@ -684,7 +683,6 @@ body:not(.output) .l{cursor:pointer}
   <ol id="songs"></ol>
   <ol id="trashList" hidden></ol>
   <div class="pfoot">
-    <div class="folder-info" id="folder"></div>
     <button type="button" class="btn-trash" id="btnTrash" aria-pressed="false">
       <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
       <span id="btnTrashLbl"></span>
@@ -931,13 +929,6 @@ const I18N = {
     fsInWindow: 'fullscreen in this window', separateWindow: 'separate window',
     permDenied: 'Permission denied', popupBlocked: 'Browser blocked the new window – allow pop-ups',
     hintOut: 'Click or press F for fullscreen',
-    folderUnsupported: 'Folder sync works in Chrome and Edge. Songs and settings are saved in the workspace.',
-    folderConnected: n => `Folder: <b>${n}</b> (songs/, songs/trash/, settings/)`,
-    folderReload: 'Reload', folderChange: 'Change folder',
-    folderNeeds: n => `Data is linked to folder <b>${n}</b>.`, folderResume: 'Reconnect folder',
-    folderIntro: 'Songs, trash, styles, and settings are stored in English folders (songs/, songs/trash/, settings/).',
-    folderPick: 'Connect local folder…',
-    toastLoaded: 'Songs loaded from folder', toastEmpty: 'Folder is empty', toastWriteFail: 'Folder write failed',
     toastAddedOne: 'Song added', toastAddedMany: n => `Songs added: ${n}`,
     anims: {
       drift: 'Ambient Drift', embers: 'Sanctuary Light', aurora: 'Northern Veil',
@@ -995,13 +986,6 @@ const I18N = {
     fsInWindow: 'celá obrazovka v tomto okne', separateWindow: 'samostatné okno',
     permDenied: 'Povolenie bolo zamietnuté', popupBlocked: 'Prehliadač zablokoval nové okno – povoľ vyskakovacie okná',
     hintOut: 'Klikni alebo stlač F pre celú obrazovku',
-    folderUnsupported: 'Ukladanie do priečinka funguje v Chrome a Edge. Piesne a nastavenia sa ukladajú na serveri.',
-    folderConnected: n => `Priečinok: <b>${n}</b> (songs/, songs/trash/, settings/)`,
-    folderReload: 'Načítať znova', folderChange: 'Zmeniť priečinok',
-    folderNeeds: n => `Údaje sú prepojené s priečinkom <b>${n}</b>.`, folderResume: 'Pokračovať v priečinku',
-    folderIntro: 'Piesne, kôš, vzhľady a nastavenia sa ukladajú do anglických priečinkov (songs/, songs/trash/, settings/).',
-    folderPick: 'Pripojiť priečinok…',
-    toastLoaded: 'Piesne načítané z priečinka', toastEmpty: 'Priečinok je prázdny', toastWriteFail: 'Zápis do priečinka zlyhal',
     toastAddedOne: 'Pieseň pridaná', toastAddedMany: n => `Pridané piesne: ${n}`,
     anims: {
       drift: 'Ambient Drift', embers: 'Svetlo svätyne', aurora: 'Polárny závoj',
@@ -1059,13 +1043,6 @@ const I18N = {
     fsInWindow: 'на весь екран у цьому вікні', separateWindow: 'окреме вікно',
     permDenied: 'Доступ заборонено', popupBlocked: 'Браузер заблокував нове вікно – дозвольте спливні вікна',
     hintOut: 'Натисніть або клавішу F для повного екрана',
-    folderUnsupported: 'Синхронізація з папкою працює у Chrome та Edge. Пісні й налаштування зберігаються на сервері.',
-    folderConnected: n => `Папка: <b>${n}</b> (songs/, songs/trash/, settings/)`,
-    folderReload: 'Оновити', folderChange: 'Змінити папку',
-    folderNeeds: n => `Дані прив’язані до папки <b>${n}</b>.`, folderResume: 'Продовжити роботу з папкою',
-    folderIntro: 'Пісні, кошик, стилі та налаштування зберігаються в англійських папках (songs/, songs/trash/, settings/).',
-    folderPick: 'Підключити папку…',
-    toastLoaded: 'Пісні завантажено з папки', toastEmpty: 'Папка порожня', toastWriteFail: 'Помилка запису в папку',
     toastAddedOne: 'Пісню додано', toastAddedMany: n => `Додано пісень: ${n}`,
     anims: {
       drift: 'Ambient Drift', embers: 'Світло святині', aurora: 'Північне сяйво',
@@ -1847,7 +1824,7 @@ const Api = {
     }
   },
   async saveSettings() {
-    if (!this.available || Folder.state === 'ok') return;
+    if (!this.available) return;
     fetch('/api/workspace/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -1855,7 +1832,7 @@ const Api = {
     }).catch(() => {});
   },
   async savePresets() {
-    if (!this.available || Folder.state === 'ok') return;
+    if (!this.available) return;
     fetch('/api/workspace/presets', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -1863,7 +1840,7 @@ const Api = {
     }).catch(() => {});
   },
   async saveSong(song, prevFile) {
-    if (!this.available || Folder.state === 'ok') return;
+    if (!this.available) return;
     const job = (async () => {
       try {
         const r = await fetch('/api/workspace/song', {
@@ -1881,7 +1858,7 @@ const Api = {
     return job;
   },
   async removeSong(song, trashItem) {
-    if (!this.available || Folder.state === 'ok') return;
+    if (!this.available) return;
     try {
       if (song._saveP) await song._saveP;
       if (song.file) {
@@ -1894,7 +1871,7 @@ const Api = {
     } catch (_) {}
   },
   async restoreTrash(item, restoredSong) {
-    if (!this.available || Folder.state === 'ok') return;
+    if (!this.available) return;
     try {
       if (item.file) {
         const r = await fetch('/api/workspace/trash/restore', {
@@ -1916,15 +1893,15 @@ const Api = {
     } catch (_) {}
   },
   async deleteTrash(item) {
-    if (!this.available || Folder.state === 'ok' || !item.file) return;
+    if (!this.available || !item.file) return;
     fetch('/api/workspace/trash/' + encodeURIComponent(item.file), { method: 'DELETE' }).catch(() => {});
   },
   async emptyTrash() {
-    if (!this.available || Folder.state === 'ok') return;
+    if (!this.available) return;
     fetch('/api/workspace/trash', { method: 'DELETE' }).catch(() => {});
   },
   async saveOrder() {
-    if (!this.available || Folder.state === 'ok') return;
+    if (!this.available) return;
     fetch('/api/workspace/order', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -1933,294 +1910,18 @@ const Api = {
   }
 };
 
-/* ═════════ Local Folder Sync (File System Access API: songs/, songs/styles/, settings/) ═════════ */
-const idb = {
-  db() { return new Promise((res, rej) => { const r = indexedDB.open('worshipify', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
-  async get(k) { const db = await this.db(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
-  async set(k, v) { const db = await this.db(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
-};
-const safeName = t => (String(t || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '') || 'Untitled');
-
-const Folder = {
-  supported: 'showDirectoryPicker' in window,
-  dir: null, songsDir: null, stylesDir: null, trashDir: null, trashStylesDir: null, settingsDir: null,
-  handle: null, state: 'none', q: Promise.resolve(),
-  async init() {
-    if (!this.supported) return false;
-    try { this.handle = await idb.get('dir'); } catch (_) {}
-    if (!this.handle) return false;
-    let perm = 'prompt';
-    try { perm = await this.handle.queryPermission({ mode: 'readwrite' }); } catch (_) {}
-    if (perm === 'granted') { await this.use(this.handle); return true; }
-    this.state = 'needs';
-    renderFolder();
-    return false;
-  },
-  async pick() {
-    let h;
-    try { h = await showDirectoryPicker({ id: 'worshipify', mode: 'readwrite' }); } catch (_) { return; }
-    await idb.set('dir', h).catch(() => {});
-    await this.use(h);
-  },
-  async resume() {
-    try { if ((await this.handle.requestPermission({ mode: 'readwrite' })) !== 'granted') return; } catch (_) { return; }
-    await this.use(this.handle);
-  },
-  async ensureSubdirs() {
-    this.songsDir = await this.dir.getDirectoryHandle('songs', { create: true });
-    this.stylesDir = await this.songsDir.getDirectoryHandle('styles', { create: true });
-    this.trashDir = await this.songsDir.getDirectoryHandle('trash', { create: true });
-    this.trashStylesDir = await this.trashDir.getDirectoryHandle('styles', { create: true });
-    this.settingsDir = await this.dir.getDirectoryHandle('settings', { create: true });
-  },
-  async use(h) {
-    this.dir = this.handle = h;
-    this.state = 'ok';
-    await this.ensureSubdirs();
-    await this.adopt(await this.read());
-    renderFolder();
-  },
-  async readDirSongs(dir, stylesDir) {
-    const out = [];
-    const META = new Set(['_order.txt', '_poradie.txt']);
-    for await (const [name, h] of dir.entries()) {
-      if (h.kind !== 'file' || !/\.txt$/i.test(name) || META.has(name.toLowerCase())) continue;
-      const text = (await (await h.getFile()).text()).replace(/^\uFEFF/, '');
-      let style = { anim: 'drift', color: 'auto', color2: 'auto', bgSpeed: 'medium' };
-      try {
-        const sFile = await stylesDir.getFileHandle(name.replace(/\.txt$/i, '.json'));
-        style = normStyle(JSON.parse(await (await sFile.getFile()).text()));
-      } catch (_) {}
-      out.push({ file: name, title: name.replace(/\.txt$/i, ''), text, style });
-    }
-    return out;
-  },
-  async read() {
-    await this.ensureSubdirs();
-    const out = await this.readDirSongs(this.songsDir, this.stylesDir);
-    if (!out.length) {
-      const META = new Set(['_order.txt', '_poradie.txt']);
-      for await (const [name, h] of this.dir.entries()) {
-        if (h.kind !== 'file' || !/\.txt$/i.test(name) || META.has(name.toLowerCase())) continue;
-        const text = (await (await h.getFile()).text()).replace(/^\uFEFF/, '');
-        out.push({ file: name, title: name.replace(/\.txt$/i, ''), text, style: { anim: 'drift', color: 'auto', color2: 'auto', bgSpeed: 'medium' }, legacyRoot: true });
-      }
-    }
-    const trash = await this.readDirSongs(this.trashDir, this.trashStylesDir);
-    trash.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
-
-    let order = [];
-    for (const orderName of ['_order.txt', '_poradie.txt']) {
-      try {
-        order = (await (await (await this.songsDir.getFileHandle(orderName)).getFile()).text()).split(/\r?\n/).filter(Boolean);
-        if (order.length) break;
-      } catch (_) {}
-    }
-    let settings = null;
-    try {
-      const sf = await this.settingsDir.getFileHandle('settings.json');
-      settings = normSettings(JSON.parse(await (await sf.getFile()).text()));
-    } catch (_) {}
-    let presets = null;
-    try {
-      const pf = await this.settingsDir.getFileHandle('presets.json');
-      presets = normPresets(JSON.parse(await (await pf.getFile()).text()));
-    } catch (_) {}
-    const rank = f => { const i = order.indexOf(f); return i < 0 ? Infinity : i; };
-    out.sort((a, b) => rank(a.file) - rank(b.file) || a.title.localeCompare(b.title, undefined, { numeric: true }));
-    return { songs: out, trash, settings, presets };
-  },
-  async adopt(data) {
-    if (data.settings) {
-      S.settings = data.settings;
-      saveLocalSettings();
-      applyLanguage();
-      syncSettings();
-    } else {
-      this.writeSettings();
-    }
-    if (data.presets) {
-      S.presets = data.presets;
-      cachePresets();
-    } else {
-      this.writePresets();
-    }
-    const list = data.songs;
-    const cur = S.songs[S.si], curTitle = cur && cur.title;
-    if (list.length) {
-      const old = S.songs;
-      S.songs = list.map(x => {
-        const o = old.find(s => s.file === x.file);
-        return { id: o ? o.id : uid(), title: x.title, text: x.text, file: x.file, style: normStyle(x.style), seed: false };
-      });
-      if (list.some(x => x.legacyRoot)) {
-        S.songs.forEach(s => this.write(s));
-        this.order();
-      }
-      const i = S.songs.findIndex(s => s.title === curTitle);
-      if (i >= 0) S.si = i; else { S.si = 0; S.p = -1; }
-    } else {
-      const mine = S.songs.filter(s => !s.seed);
-      S.songs = mine;
-      if (!mine.length) { S.si = 0; S.p = -1; }
-      mine.forEach(s => this.write(s));
-      if (mine.length) this.order();
-    }
-    if (Array.isArray(data.trash)) {
-      S.trash = data.trash.map(x => ({ id: uid(), title: x.title, text: x.text, file: x.file, style: normStyle(x.style) }));
-      cacheTrash();
-    }
-    cache();
-    renderList();
-    commit();
-    toast(list.length ? T().toastLoaded : T().toastEmpty);
-  },
-  queue(fn) {
-    this.q = this.q.then(fn).catch(() => toast(T().toastWriteFail));
-    return this.q;
-  },
-  writeSettings() {
-    if (this.state !== 'ok') return;
-    return this.queue(async () => {
-      await this.ensureSubdirs();
-      const w = await (await this.settingsDir.getFileHandle('settings.json', { create: true })).createWritable();
-      await w.write(JSON.stringify(S.settings, null, 2) + '\n');
-      await w.close();
-    });
-  },
-  writePresets() {
-    if (this.state !== 'ok') return;
-    return this.queue(async () => {
-      await this.ensureSubdirs();
-      const w = await (await this.settingsDir.getFileHandle('presets.json', { create: true })).createWritable();
-      await w.write(JSON.stringify(S.presets, null, 2) + '\n');
-      await w.close();
-    });
-  },
-  write(song) {
-    if (this.state !== 'ok') return;
-    return this.queue(async () => {
-      await this.ensureSubdirs();
-      const base = safeName(song.title);
-      let name = base + '.txt', n = 2;
-      while (S.songs.some(o => o !== song && o.file && o.file.toLowerCase() === name.toLowerCase())) {
-        name = `${base} ${n++}.txt`;
-      }
-      const w = await (await this.songsDir.getFileHandle(name, { create: true })).createWritable();
-      await w.write(song.text);
-      await w.close();
-
-      const styleName = name.replace(/\.txt$/i, '.json');
-      const sw = await (await this.stylesDir.getFileHandle(styleName, { create: true })).createWritable();
-      await sw.write(JSON.stringify(normStyle(song.style), null, 2) + '\n');
-      await sw.close();
-
-      if (song.file && song.file.toLowerCase() !== name.toLowerCase()) {
-        try { await this.songsDir.removeEntry(song.file); } catch (_) {}
-        try { await this.stylesDir.removeEntry(song.file.replace(/\.txt$/i, '.json')); } catch (_) {}
-      }
-      const changed = song.file !== name;
-      song.file = name;
-      cache();
-      if (changed) this.order();
-    });
-  },
-  moveToTrash(song, trashItem) {
-    if (this.state !== 'ok') return;
-    return this.queue(async () => {
-      await this.ensureSubdirs();
-      const base = safeName(song.title);
-      let name = base + '.txt', n = 2;
-      while (S.trash.some(o => o !== trashItem && o.file && o.file.toLowerCase() === name.toLowerCase())) {
-        name = `${base} ${n++}.txt`;
-      }
-      const w = await (await this.trashDir.getFileHandle(name, { create: true })).createWritable();
-      await w.write(song.text);
-      await w.close();
-      const sw = await (await this.trashStylesDir.getFileHandle(name.replace(/\.txt$/i, '.json'), { create: true })).createWritable();
-      await sw.write(JSON.stringify(normStyle(song.style), null, 2) + '\n');
-      await sw.close();
-      if (song.file) {
-        try { await this.songsDir.removeEntry(song.file); } catch (_) {}
-        try { await this.stylesDir.removeEntry(song.file.replace(/\.txt$/i, '.json')); } catch (_) {}
-      }
-      if (trashItem) { trashItem.file = name; cacheTrash(); }
-    });
-  },
-  restoreFromTrash(item, restoredSong) {
-    if (this.state !== 'ok') return;
-    return this.queue(async () => {
-      await this.ensureSubdirs();
-      const base = safeName(restoredSong.title);
-      let name = base + '.txt', n = 2;
-      while (S.songs.some(o => o !== restoredSong && o.file && o.file.toLowerCase() === name.toLowerCase())) {
-        name = `${base} ${n++}.txt`;
-      }
-      const w = await (await this.songsDir.getFileHandle(name, { create: true })).createWritable();
-      await w.write(restoredSong.text);
-      await w.close();
-      const sw = await (await this.stylesDir.getFileHandle(name.replace(/\.txt$/i, '.json'), { create: true })).createWritable();
-      await sw.write(JSON.stringify(normStyle(restoredSong.style), null, 2) + '\n');
-      await sw.close();
-      if (item.file) {
-        try { await this.trashDir.removeEntry(item.file); } catch (_) {}
-        try { await this.trashStylesDir.removeEntry(item.file.replace(/\.txt$/i, '.json')); } catch (_) {}
-      }
-      restoredSong.file = name;
-      cache();
-      this.order();
-    });
-  },
-  deleteTrash(item) {
-    if (this.state !== 'ok' || !item.file) return;
-    return this.queue(async () => {
-      await this.ensureSubdirs();
-      try { await this.trashDir.removeEntry(item.file); } catch (_) {}
-      try { await this.trashStylesDir.removeEntry(item.file.replace(/\.txt$/i, '.json')); } catch (_) {}
-    });
-  },
-  emptyTrash() {
-    if (this.state !== 'ok') return;
-    return this.queue(async () => {
-      await this.ensureSubdirs();
-      for await (const [name, h] of this.trashDir.entries()) {
-        if (h.kind === 'file' && /\.txt$/i.test(name)) {
-          try { await this.trashDir.removeEntry(name); } catch (_) {}
-        }
-      }
-      for await (const [name, h] of this.trashStylesDir.entries()) {
-        if (h.kind === 'file' && /\.json$/i.test(name)) {
-          try { await this.trashStylesDir.removeEntry(name); } catch (_) {}
-        }
-      }
-    });
-  },
-  order() {
-    if (this.state !== 'ok') return;
-    return this.queue(async () => {
-      await this.ensureSubdirs();
-      const w = await (await this.songsDir.getFileHandle('_order.txt', { create: true })).createWritable();
-      await w.write(S.songs.map(s => s.file).filter(Boolean).join('\n'));
-      await w.close();
-    });
-  }
-};
-
 function persist(song, prevFile) {
   cache();
-  Folder.write(song);
   Api.saveSong(song, prevFile);
 }
 
 function saveSettings() {
   saveLocalSettings();
-  Folder.writeSettings();
   Api.saveSettings();
 }
 
 function savePresets() {
   cachePresets();
-  Folder.writePresets();
   Api.savePresets();
 }
 
@@ -2503,7 +2204,6 @@ function renderList() {
         </button>
       </li>`).join('');
     }
-    renderFolder();
     return;
   }
 
@@ -2512,7 +2212,6 @@ function renderList() {
   ol.innerHTML = rows.map(({ s, i }) => `<li data-id="${s.id}" draggable="${!q}" class="${cur && cur.id === s.id ? 'active' : ''}">
       <span class="num">${i + 1}</span><span class="name">${esc(s.title || t.untitled)}</span>
       <button class="edit" aria-label="${esc(t.edit)}" title="${esc(t.edit)}"><svg viewBox="0 0 24 24" style="width:17px;height:17px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></li>`).join('');
-  renderFolder();
 }
 $('#btnTrash').onclick = () => {
   S.panelMode = S.panelMode === 'trash' ? 'songs' : 'trash';
@@ -2533,7 +2232,6 @@ $('#btnEmptyTrash').onclick = () => {
     onConfirm: () => {
       S.trash = [];
       cacheTrash();
-      Folder.emptyTrash();
       Api.emptyTrash();
       renderList();
       toast(T().toastTrashEmptied);
@@ -2552,7 +2250,6 @@ $('#trashList').addEventListener('click', e => {
     const restored = { id: uid(), title: item.title, text: item.text, file: null, style: normStyle(item.style), seed: false };
     S.songs.push(restored);
     cache();
-    Folder.restoreFromTrash(item, restored);
     Api.restoreTrash(item, restored);
     renderList();
     renderUI();
@@ -2567,7 +2264,6 @@ $('#trashList').addEventListener('click', e => {
         const curIdx = S.trash.indexOf(item);
         if (curIdx >= 0) S.trash.splice(curIdx, 1);
         cacheTrash();
-        Folder.deleteTrash(item);
         Api.deleteTrash(item);
         renderList();
         toast(T().toastDeletedForever);
@@ -2625,7 +2321,6 @@ $('#songs').addEventListener('drop', e => {
   S.songs.splice(to, 0, m);
   S.si = Math.max(0, S.songs.findIndex(s => s.id === curId));
   cache();
-  Folder.order();
   Api.saveOrder();
   renderList();
   commit();
@@ -2636,19 +2331,6 @@ $('#songs').addEventListener('dragend', () => {
   document.querySelectorAll('#songs li.drag').forEach(l => l.classList.remove('drag'));
 });
 
-function renderFolder() {
-  const t = T(), f = $('#folder');
-  if (!Folder.supported) f.innerHTML = t.folderUnsupported;
-  else if (Folder.state === 'ok') f.innerHTML = `<span>${t.folderConnected(esc(Folder.dir.name))}</span><span><button class="link" id="fReload">${esc(t.folderReload)}</button> · <button class="link" id="fChange">${esc(t.folderChange)}</button></span>`;
-  else if (Folder.state === 'needs') f.innerHTML = `<span>${t.folderNeeds(esc(Folder.handle.name))}</span><button class="link" id="fResume">${esc(t.folderResume)}</button>`;
-  else f.innerHTML = `<span>${esc(t.folderIntro)}</span><button class="link" id="fPick">${esc(t.folderPick)}</button>`;
-  const on = (id, fn) => { const b = $(id, f); if (b) b.onclick = fn; };
-  on('#fPick', () => Folder.pick());
-  on('#fChange', () => Folder.pick());
-  on('#fResume', () => Folder.resume());
-  on('#fReload', async () => Folder.adopt(await Folder.read()));
-}
-
 /* ═════════ Song Editor, Hover Preview, Dual Color Picker & Import/Export ═════════ */
 function addSong(title, text, style) {
   const resolvedTitle = title || T().newSong;
@@ -2658,7 +2340,6 @@ function addSong(title, text, style) {
   const s = { id: uid(), title: resolvedTitle, text: text || '', file: null, style: baseStyle, seed: false };
   S.songs.push(s);
   persist(s);
-  Folder.order();
   Api.saveOrder();
   return s;
 }
@@ -3004,9 +2685,7 @@ $('#edDel').onclick = e => {
       S.trash.unshift(trashItem);
       cache();
       cacheTrash();
-      Folder.moveToTrash(s, trashItem);
       Api.removeSong(s, trashItem);
-      Folder.order();
       Api.saveOrder();
       if (i >= 0) {
         if (i < S.si) S.si--;
@@ -3352,36 +3031,33 @@ wake();
   renderList();
   commit();
 
-  const connected = await Folder.init();
-  if (!connected) {
-    const ws = await Api.load();
-    if (ws) {
-      if (ws.settings) {
-        S.settings = normSettings(ws.settings);
-        saveLocalSettings();
-      }
-      if (ws.presets) {
-        S.presets = normPresets(ws.presets);
-        cachePresets();
-      }
-      if (Array.isArray(ws.songs) && (ws.songs.length || (Array.isArray(ws.trash) && ws.trash.length))) {
-        const old = S.songs;
-        S.songs = ws.songs.map(x => {
-          const o = old.find(s => s.file === x.file);
-          return { id: o ? o.id : uid(), title: x.title, text: x.text, file: x.file, style: normStyle(x.style), seed: false };
-        });
-        S.si = clamp(S.si, 0, Math.max(0, S.songs.length - 1));
-        cache();
-      }
-      if (Array.isArray(ws.trash)) {
-        S.trash = ws.trash.map(x => ({ id: uid(), title: x.title, text: x.text, file: x.file, style: normStyle(x.style) }));
-        cacheTrash();
-      }
-      applyLanguage();
-      syncSettings();
-      renderList();
-      commit();
+  const ws = await Api.load();
+  if (ws) {
+    if (ws.settings) {
+      S.settings = normSettings(ws.settings);
+      saveLocalSettings();
     }
+    if (ws.presets) {
+      S.presets = normPresets(ws.presets);
+      cachePresets();
+    }
+    if (Array.isArray(ws.songs) && (ws.songs.length || (Array.isArray(ws.trash) && ws.trash.length))) {
+      const old = S.songs;
+      S.songs = ws.songs.map(x => {
+        const o = old.find(s => s.file === x.file);
+        return { id: o ? o.id : uid(), title: x.title, text: x.text, file: x.file, style: normStyle(x.style), seed: false };
+      });
+      S.si = clamp(S.si, 0, Math.max(0, S.songs.length - 1));
+      cache();
+    }
+    if (Array.isArray(ws.trash)) {
+      S.trash = ws.trash.map(x => ({ id: uid(), title: x.title, text: x.text, file: x.file, style: normStyle(x.style) }));
+      cacheTrash();
+    }
+    applyLanguage();
+    syncSettings();
+    renderList();
+    commit();
   }
 })();
 }
