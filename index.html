@@ -893,8 +893,10 @@ body:not(.output) .l{cursor:pointer}
 <script>
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
-const OUT = location.hash === '#output';
 const TAURI = typeof window !== 'undefined' && window.__TAURI__ ? window.__TAURI__ : null;
+const OUT = location.hash === '#output'
+  || Boolean(typeof window !== 'undefined' && window.__TOL_OUTPUT__)
+  || Boolean(TAURI && TAURI.window && TAURI.window.getCurrentWindow && TAURI.window.getCurrentWindow().label === 'output');
 document.body.classList.toggle('output', OUT);
 
 async function toggleWindowFullscreen() {
@@ -3222,7 +3224,7 @@ async function showPresent() {
         monitors.forEach((m, i) => {
           const label = m.isCurrent ? t.thisScreen : (m.name || t.screenN(i + 1));
           const sub = `${Math.round(m.width)}×${Math.round(m.height)} · ${m.isCurrent ? t.fsInWindow : t.separateWindow}`;
-          add(label, sub, () => m.isCurrent ? toggleFullscreen() : openOutput({ left: m.x, top: m.y, width: m.width, height: m.height }));
+          add(label, sub, () => m.isCurrent ? toggleFullscreen() : openOutput({ index: m.index, left: m.x, top: m.y, width: m.width, height: m.height }));
         });
       } else {
         add(t.fullScreenHere, t.keyF, toggleFullscreen);
@@ -3258,18 +3260,20 @@ async function openOutput(s) {
     try {
       const args = s
         ? {
+            monitorIndex: typeof s.index === 'number' ? s.index : null,
             x: Number(s.availLeft ?? s.left ?? 0),
             y: Number(s.availTop ?? s.top ?? 0),
             width: Number(s.availWidth ?? s.width ?? 1280),
             height: Number(s.availHeight ?? s.height ?? 720)
           }
-        : { x: null, y: null, width: 1280, height: 720 };
+        : { monitorIndex: null, x: null, y: null, width: 1280, height: 720 };
       await TAURI.core.invoke('open_output_window', args);
       tauriOutOpen = true;
       renderUI();
       renderStage();
-    } catch (_) {
-      toast(T().popupBlocked);
+      setTimeout(() => { if (tauriOutOpen) renderStage(); }, 350);
+    } catch (err) {
+      toast(typeof err === 'string' ? err : (err && err.message) || T().popupBlocked);
     }
     return;
   }

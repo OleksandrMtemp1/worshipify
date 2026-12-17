@@ -141,6 +141,7 @@ pub struct RestoreTrashResult {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MonitorInfo {
+    pub index: usize,
     pub name: String,
     pub x: f64,
     pub y: f64,
@@ -154,7 +155,6 @@ struct WorkspacePaths {
     styles_dir: PathBuf,
     trash_dir: PathBuf,
     trash_styles_dir: PathBuf,
-    settings_dir: PathBuf,
     settings_file: PathBuf,
     presets_file: PathBuf,
     order_file: PathBuf,
@@ -221,7 +221,6 @@ fn workspace_paths(app: &AppHandle) -> Result<WorkspacePaths, String> {
         styles_dir,
         trash_dir,
         trash_styles_dir,
-        settings_dir,
     })
 }
 
@@ -895,6 +894,7 @@ fn get_monitors(window: tauri::WebviewWindow) -> Result<Vec<MonitorInfo>, String
             .cloned()
             .unwrap_or_else(|| format!("Screen {}", idx + 1));
         out.push(MonitorInfo {
+            index: idx,
             name,
             x: pos.x as f64 / scale,
             y: pos.y as f64 / scale,
@@ -907,37 +907,63 @@ fn get_monitors(window: tauri::WebviewWindow) -> Result<Vec<MonitorInfo>, String
 }
 
 #[tauri::command]
-fn open_output_window(
+async fn open_output_window(
     app: AppHandle,
+    window: tauri::WebviewWindow,
+    monitor_index: Option<usize>,
     x: Option<f64>,
     y: Option<f64>,
     width: Option<f64>,
     height: Option<f64>,
 ) -> Result<bool, String> {
+    let target_monitor = monitor_index.and_then(|idx| {
+        window
+            .available_monitors()
+            .ok()
+            .and_then(|list| list.into_iter().nth(idx))
+    });
+
     if let Some(win) = app.get_webview_window("output") {
+        if let Some(m) = target_monitor {
+            let _ = win.set_position(tauri::Position::Physical(*m.position()));
+            let _ = win.set_size(tauri::Size::Physical(*m.size()));
+        } else {
+            if let (Some(px), Some(py)) = (x, y) {
+                let _ = win.set_position(tauri::LogicalPosition::new(px, py));
+            }
+            if let (Some(w), Some(h)) = (width, height) {
+                let _ = win.set_size(tauri::LogicalSize::new(w, h));
+            }
+        }
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        return Ok(true);
+    }
+
+    let builder = WebviewWindowBuilder::new(
+        &app,
+        "output",
+        WebviewUrl::App("index.html".into()),
+    )
+    .title("TimeOutLyrics — Output")
+    .initialization_script("window.__TOL_OUTPUT__ = true;")
+    .inner_size(width.unwrap_or(1280.0), height.unwrap_or(720.0))
+    .visible(true)
+    .focused(true);
+
+    let win = builder.build().map_err(|e| e.to_string())?;
+    if let Some(m) = target_monitor {
+        let _ = win.set_position(tauri::Position::Physical(*m.position()));
+        let _ = win.set_size(tauri::Size::Physical(*m.size()));
+    } else {
         if let (Some(px), Some(py)) = (x, y) {
             let _ = win.set_position(tauri::LogicalPosition::new(px, py));
         }
         if let (Some(w), Some(h)) = (width, height) {
             let _ = win.set_size(tauri::LogicalSize::new(w, h));
         }
-        let _ = win.set_focus();
-        return Ok(true);
     }
-
-    let mut builder = WebviewWindowBuilder::new(
-        &app,
-        "output",
-        WebviewUrl::App("index.html#output".into()),
-    )
-    .title("TimeOutLyrics — Output")
-    .inner_size(width.unwrap_or(1280.0), height.unwrap_or(720.0));
-
-    if let (Some(px), Some(py)) = (x, y) {
-        builder = builder.position(px, py);
-    }
-
-    builder.build().map_err(|e| e.to_string())?;
     Ok(true)
 }
 
